@@ -1,0 +1,214 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity & validation primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isRootAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'alaseeri07@gmail.com';
+    }
+
+    function isAdmin() {
+      return isRootAdminEmail() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Entity 1: UserPrivateProfile
+    function isValidUserPrivateProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    // Entity 2: UserStudioPreferences
+    function isValidUserStudioPreferences(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'bitrate', 'defaultExportFormat', 'countdownSeconds',
+          'autoNamingMode', 'clipWarningEnabled', 'noiseSuppression',
+          'echoCancellation', 'autoGainControl', 'voiceMode', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'bitrate', 'defaultExportFormat', 'countdownSeconds',
+          'autoNamingMode', 'clipWarningEnabled', 'noiseSuppression',
+          'echoCancellation', 'autoGainControl', 'voiceMode', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.bitrate in [96000, 192000, 320000]
+        && data.defaultExportFormat is string && data.defaultExportFormat in ['wav', 'original'] && data.defaultExportFormat.size() <= 16
+        && data.countdownSeconds in [0, 3, 5]
+        && data.autoNamingMode is string && data.autoNamingMode in ['counter', 'timestamp'] && data.autoNamingMode.size() <= 20
+        && data.clipWarningEnabled is bool
+        && data.noiseSuppression is bool
+        && data.echoCancellation is bool
+        && data.autoGainControl is bool
+        && data.voiceMode is string && data.voiceMode in ['natural', 'woman', 'child'] && data.voiceMode.size() <= 16
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    // Entity 3: RecordingMetadata
+    function isValidRecordingMetadata(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'durationMs', 'mimeType', 'sizeBytes',
+          'sampleRate', 'favorite', 'notes', 'markerCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'durationMs', 'mimeType', 'sizeBytes',
+          'sampleRate', 'favorite', 'notes', 'markerCount', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.durationMs is number && data.durationMs >= 0 && data.durationMs <= 86400000
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 2147483648
+        && data.sampleRate is number && data.sampleRate >= 8000 && data.sampleRate <= 192000
+        && data.favorite is bool
+        && data.notes is string && data.notes.size() <= 2000
+        && data.markerCount is number && data.markerCount >= 0 && data.markerCount <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    // Entity 4: StudioConfig
+    function isValidStudioConfig(data) {
+      return data.keys().hasAll([
+          'maxRecordingMinutes', 'allowImport', 'defaultBitrate',
+          'announcement', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'maxRecordingMinutes', 'allowImport', 'defaultBitrate',
+          'announcement', 'updatedBy', 'updatedAt'
+        ])
+        && data.maxRecordingMinutes is number && data.maxRecordingMinutes >= 1 && data.maxRecordingMinutes <= 240
+        && data.allowImport is bool
+        && data.defaultBitrate in [96000, 192000, 320000]
+        && data.announcement is string && data.announcement.size() <= 300
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    // Entity 5: AdminRegistry
+    function isValidAdminRegistry(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'addedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'addedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.addedAt is timestamp && data.addedAt == request.time;
+    }
+
+    // Private User PII Profiles
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && docId == 'profile'
+        && isOwner(userId)
+        && isValidUserPrivateProfile(incoming(), userId);
+      allow update: if isValidId(userId) && docId == 'profile'
+        && isOwner(userId)
+        && isValidUserPrivateProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && docId == 'profile' && isOwner(userId);
+    }
+
+    // User Studio Preferences
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isValidId(userId) && isValidId(prefId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && prefId == 'studio'
+        && isOwner(userId)
+        && isValidUserStudioPreferences(incoming(), userId);
+      allow update: if isValidId(userId) && prefId == 'studio'
+        && isOwner(userId)
+        && isValidUserStudioPreferences(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'bitrate', 'defaultExportFormat', 'countdownSeconds',
+          'autoNamingMode', 'clipWarningEnabled', 'noiseSuppression',
+          'echoCancellation', 'autoGainControl', 'voiceMode', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && prefId == 'studio' && isOwner(userId);
+    }
+
+    // User Recordings Metadata Index
+    match /users/{userId}/recordings/{recordingId} {
+      allow get: if isValidId(userId) && isValidId(recordingId) && (isOwner(userId) || isAdmin());
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(recordingId)
+        && isOwner(userId)
+        && isValidRecordingMetadata(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isValidId(recordingId)
+        && isValidRecordingMetadata(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'durationMs', 'mimeType', 'sizeBytes', 'sampleRate',
+            'favorite', 'notes', 'markerCount', 'updatedAt'
+          ]))
+          || isAdmin()
+        );
+      allow delete: if isValidId(userId) && isValidId(recordingId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Global Studio Policies (Admin managed)
+    match /studio_config/{configId} {
+      allow get: if isValidId(configId) && configId == 'global' && isSignedIn();
+      allow list: if false;
+      allow create: if isValidId(configId) && configId == 'global'
+        && isAdmin()
+        && isValidStudioConfig(incoming());
+      allow update: if isValidId(configId) && configId == 'global'
+        && isAdmin()
+        && isValidStudioConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'maxRecordingMinutes', 'allowImport', 'defaultBitrate',
+          'announcement', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Admin Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminRegistry(incoming(), userId);
+      allow update: if false;
+      allow delete: if isValidId(userId) && isRootAdminEmail() && userId != request.auth.uid;
+    }
+  }
+}

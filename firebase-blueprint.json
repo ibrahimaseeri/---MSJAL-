@@ -1,0 +1,240 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private authenticated user profile information isolated from public reads.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "updatedAt"]
+    },
+    "UserStudioPreferences": {
+      "title": "UserStudioPreferences",
+      "description": "Per-user audio recording studio preferences synced across sessions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bitrate": {
+          "type": "number",
+          "enum": [96000, 192000, 320000]
+        },
+        "defaultExportFormat": {
+          "type": "string",
+          "enum": ["wav", "original"],
+          "maxLength": 16
+        },
+        "countdownSeconds": {
+          "type": "number",
+          "enum": [0, 3, 5]
+        },
+        "autoNamingMode": {
+          "type": "string",
+          "enum": ["counter", "timestamp"],
+          "maxLength": 20
+        },
+        "clipWarningEnabled": {
+          "type": "boolean"
+        },
+        "noiseSuppression": {
+          "type": "boolean"
+        },
+        "echoCancellation": {
+          "type": "boolean"
+        },
+        "autoGainControl": {
+          "type": "boolean"
+        },
+        "voiceMode": {
+          "type": "string",
+          "enum": ["natural", "woman", "child"],
+          "maxLength": 16
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "bitrate",
+        "defaultExportFormat",
+        "countdownSeconds",
+        "autoNamingMode",
+        "clipWarningEnabled",
+        "noiseSuppression",
+        "echoCancellation",
+        "autoGainControl",
+        "voiceMode",
+        "updatedAt"
+      ]
+    },
+    "RecordingMetadata": {
+      "title": "RecordingMetadata",
+      "description": "Synced metadata index for a user's voice recording (audio blob stays local in IndexedDB).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "durationMs": {
+          "type": "number"
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "sampleRate": {
+          "type": "number"
+        },
+        "favorite": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "markerCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "durationMs",
+        "mimeType",
+        "sizeBytes",
+        "sampleRate",
+        "favorite",
+        "notes",
+        "markerCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudioConfig": {
+      "title": "StudioConfig",
+      "description": "Global studio policies managed by authenticated admins.",
+      "type": "object",
+      "properties": {
+        "maxRecordingMinutes": {
+          "type": "number"
+        },
+        "allowImport": {
+          "type": "boolean"
+        },
+        "defaultBitrate": {
+          "type": "number",
+          "enum": [96000, 192000, 320000]
+        },
+        "announcement": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "maxRecordingMinutes",
+        "allowImport",
+        "defaultBitrate",
+        "announcement",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Explicit registry of delegated admin UIDs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "addedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private user PII profile strictly readable and writable only by owner or admin."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserStudioPreferences" },
+      "description": "User studio options and recording preferences."
+    },
+    "/users/{userId}/recordings/{recordingId}": {
+      "schema": { "$ref": "#/entities/RecordingMetadata" },
+      "description": "Per-user recording metadata index."
+    },
+    "/studio_config/{configId}": {
+      "schema": { "$ref": "#/entities/StudioConfig" },
+      "description": "Global studio policies readable by authenticated users and writable only by admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Explicit admin UID allowlist managed by root/existing admins."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "مِسْجَال — التسجيل الصوتي",
+  "description": "استوديو تسجيل صوتي احترافي مع عرض موجي فوري، علامات زمنية، قص الصوت، وتصدير WAV عالي الدقة.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
